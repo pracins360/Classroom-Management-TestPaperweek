@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Testpaper Week — Teacher Dashboard (v3)</title>
+  <style>
+    :root{
+      --bg:#0b1020; --card:#111a33; --ink:#e8ecff; --muted:#aab3d6;
+      --ok:#39d98a; --warn:#ffcc00; --bad:#ff4d4d; --line:#223057;
+    }
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;background:linear-gradient(180deg,#070a14,var(--bg));color:var(--ink);}
+    .wrap{max-width:1220px;margin:18px auto;padding:12px;}
+    .topbar{
+      display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+      background:rgba(17,26,51,.7);border:1px solid var(--line);
+      border-radius:14px;padding:10px 12px;backdrop-filter:blur(8px);
+    }
+    .topbar h1{font-size:15px;margin:0 10px 0 0;color:var(--ink);font-weight:900;}
+    .pill{display:flex;gap:8px;align-items:center;background:#0d1530;border:1px solid var(--line);border-radius:999px;padding:7px 10px;}
+    input, select, button, textarea{
+      font:inherit;color:var(--ink);background:#0d1530;border:1px solid var(--line);
+      border-radius:10px;padding:8px 10px;outline:none;
+    }
+    button{cursor:pointer;}
+    button.primary{background:#1b2a5b;border-color:#2a3d7a;}
+    button.good{background:#0f3b2a;border-color:#1b6a4a;}
+    button.warn{background:#3b2f0f;border-color:#6a531b;}
+    button.bad{background:#3b0f0f;border-color:#6a1b1b;}
+    button:active{transform:translateY(1px);}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px;margin-top:12px;}
+    .panel{
+      grid-column:span 12;background:rgba(17,26,51,.65);border:1px solid var(--line);
+      border-radius:16px;padding:12px;backdrop-filter:blur(8px);
+    }
+    @media (min-width:980px){
+      .panel.left{grid-column:span 8;}
+      .panel.right{grid-column:span 4;}
+    }
+    table{width:100%;border-collapse:collapse;}
+    th,td{padding:10px 8px;border-bottom:1px solid rgba(34,48,87,.6);vertical-align:middle;}
+    th{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em;text-align:left;}
+    .name{font-weight:900;}
+    .sub{color:var(--muted);font-size:12px;}
+    .time{font-variant-numeric:tabular-nums;font-size:18px;font-weight:900;}
+    .time.ok{color:var(--ok);}
+    .time.warn{color:var(--warn);}
+    .time.bad{color:var(--bad);}
+    .blink{animation:blink .8s steps(2,start) infinite;border-radius:10px;padding:4px 8px;display:inline-block;}
+    @keyframes blink{to{visibility:hidden;}}
+    .row-actions{display:flex;gap:8px;flex-wrap:wrap;}
+    .tiny{padding:6px 8px;border-radius:10px;font-size:13px;}
+    .tag{
+      display:inline-flex;gap:6px;align-items:center;
+      border:1px solid var(--line);background:#0d1530;
+      border-radius:999px;padding:3px 8px;font-size:12px;color:var(--muted);
+    }
+    .absentBadge{color:var(--bad);font-weight:950;}
+    .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, monospace;background:#0d1530;border:1px solid var(--line);border-radius:8px;padding:2px 6px;}
+    .smallrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;}
+    .drag-box{
+      position:fixed; right:14px; bottom:14px; width:min(680px, calc(100vw - 28px));
+      background:rgba(17,26,51,.88); border:1px solid var(--line);
+      border-radius:16px; padding:10px; z-index:999999;
+      box-shadow:0 18px 70px rgba(0,0,0,.45);
+      backdrop-filter:blur(10px);
+      touch-action:none;
+    }
+    .drag-handle{
+      display:flex;justify-content:space-between;align-items:center;gap:10px;
+      cursor:grab; user-select:none;
+      padding:6px 8px; border-radius:12px;
+      background:#0d1530; border:1px solid var(--line);
+      margin-bottom:10px;
+    }
+    .drag-handle:active{cursor:grabbing;}
+    .mini-table td,.mini-table th{padding:7px 6px;}
+    .hidden{display:none;}
+    .footer{color:var(--muted);font-size:12px;line-height:1.45;}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <h1>Testpaper Week — Teacher Dashboard</h1>
+
+      <div class="pill">
+        <span class="sub">Class</span>
+        <select id="classSel"></select>
+      </div>
+
+      <div class="pill">
+        <span class="sub">Subject</span>
+        <select id="subjectSel"></select>
+      </div>
+
+      <div class="pill">
+        <span class="sub">Room</span>
+        <select id="roomSel"></select>
+      </div>
+
+      <div class="pill">
+        <span class="sub">Teacher</span>
+        <select id="teacherSel"></select>
+        <input id="teacherOther" placeholder="Other..." class="hidden" style="width:140px;" />
+      </div>
+
+      <div class="pill">
+        <span class="sub">Time</span>
+        <select id="timePresetSel"></select>
+        <span class="sub">+20%</span>
+        <input id="add20" type="checkbox" />
+        <button class="primary tiny" id="applyTime">Apply to all (stopped)</button>
+      </div>
+
+      <div class="pill">
+        <span class="sub">Absent view</span>
+        <select id="absentViewSel">
+          <option value="ALL">All students</option>
+          <option value="ABSENT_ONLY">Absent only</option>
+        </select>
+      </div>
+
+      <div class="pill">
+        <button class="good tiny" id="startAll">Start all (visible)</button>
+        <button class="warn tiny" id="stopAll">Stop all (visible)</button>
+        <button class="bad tiny" id="resetAll">Reset all (visible)</button>
+      </div>
+
+      <div class="pill">
+        <button class="primary tiny" id="copySummary">Copy absent summary</button>
+        <span class="sub">Send to</span>
+        <select id="sendToSel"></select>
+        <button class="tiny" id="sendWA">WhatsApp</button>
+        <button class="tiny" id="sendMail">Email</button>
+      </div>
+
+      <div class="pill">
+        <label class="pill" style="gap:10px;">
+          <input id="beep3min" type="checkbox" checked />
+          <span class="sub">1 beep at 03:00 left</span>
+        </label>
+        <button class="primary tiny" id="toggleFloating">Floating: ON</button>
+        <button class="tiny" id="saveNow">Save</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="panel left">
+        <div class="smallrow" style="margin-top:0;">
+          <span class="tag"><b>Active:</b> <span id="activeTag"></span></span>
+          <span class="tag"><b>Students shown:</b> <span id="shownCount"></span></span>
+        </div>
+
+        <table id="mainTable" style="margin-top:10px;">
+          <thead>
+            <tr>
+              <th style="width:22%">Student</th>
+              <th style="width:14%">Class</th>
+              <th style="width:16%">Status</th>
+              <th style="width:18%">Time left</th>
+              <th style="width:14%">Set min</th>
+              <th style="width:16%">Actions</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="panel right">
+        <div class="footer">
+          <b>How this works (your new UI logic)</b>
+          <ul style="margin:8px 0 0;padding-left:18px;">
+            <li>Choose <b>Class</b> → the student list filters automatically.</li>
+            <li>Choose <b>Subject / Room / Teacher / Time preset</b> → used in the absent summary + exports.</li>
+            <li><b>+20%</b> adds extra time (e.g., 45 → 54, 60 → 72).</li>
+            <li><b>1 beep at 03:00 left</b> (once per student per run).</li>
+            <li>Send buttons open WhatsApp/Mail with prefilled text (you tap Send).</li>
+          </ul>
+
+          <div class="smallrow">
+            <span class="sub"><b>Admin data</b> (edit & reload)</span>
+          </div>
+
+          <div class="smallrow">
+            <button class="primary tiny" id="openAdmin">Open Admin Panel</button>
+            <button class="tiny" id="resetDemo">Load Demo Dataset</button>
+          </div>
+
+          <div id="adminPanel" class="hidden" style="margin-top:10px;">
+            <div class="sub" style="margin-bottom:6px;">
+              Edit students as: <span class="kbd">Name|Class</span> (example: <span class="kbd">Denzel|3V</span>)
+            </div>
+            <textarea id="studentsBox" rows="10" style="width:100%;"></textarea>
+            <div class="smallrow">
+              <button class="primary tiny" id="loadStudents">Reload Students</button>
+              <button class="tiny" id="stopAllToEdit">Stop all first</button>
+            </div>
+
+            <div class="sub" style="margin:10px 0 6px;"><b>Recipients list</b> as: <span class="kbd">Label|waDigits|email</span></div>
+            <textarea id="recipientsBox" rows="6" style="width:100%;"></textarea>
+            <div class="smallrow">
+              <button class="primary tiny" id="loadRecipients">Reload Recipients</button>
+            </div>
+
+            <div class="sub" style="margin:10px 0 6px;"><b>Lists</b> (comma-separated)</div>
+            <div class="smallrow">
+              <input id="classesBox" placeholder="Classes (e.g., 3H,3V,4V,4H)" style="flex:1;" />
+            </div>
+            <div class="smallrow">
+              <input id="subjectsBox" placeholder="Subjects (e.g., Math,Biology,Physics,Chemistry)" style="flex:1;" />
+            </div>
+            <div class="smallrow">
+              <input id="roomsBox" placeholder="Rooms (e.g., A,B,C,Lab 1)" style="flex:1;" />
+            </div>
+            <div class="smallrow">
+              <input id="teachersBox" placeholder="Teachers (e.g., Purcy,Marianela,Angelo,Other)" style="flex:1;" />
+            </div>
+            <div class="smallrow">
+              <input id="timesBox" placeholder="Time presets minutes (e.g., 30,45,60,90)" style="flex:1;" />
+            </div>
+            <div class="smallrow">
+              <button class="primary tiny" id="reloadLists">Reload Lists</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating mini dashboard -->
+  <div class="drag-box" id="floatingBox">
+    <div class="drag-handle" id="dragHandle">
+      <div>
+        <div style="font-weight:950;">Floating (active view)</div>
+        <div class="sub" id="floatMeta"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="tiny" id="minimizeFloat">Minimize</button>
+        <button class="tiny" id="closeFloat">Hide</button>
+      </div>
+    </div>
+    <div id="floatContent">
+      <table class="mini-table" style="width:100%;border-collapse:collapse;">
+        <thead>
+          <tr>
+            <th>Student</th>
+            <th>Class</th>
+            <th>Left</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="floatBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const STORAGE_KEY = "testpaperweek_dashboard_v3";
+
+  // ---------- Demo dataset (edit in Admin panel) ----------
+  const DEMO_STUDENTS_TEXT =
+`Ana|3H
+Luis|3H
+Kevin|3H
+Sofia|3H
+Ramon|3V
+Nora|3V
+Denzel|3V
+Maria|4H
+Jayden|4V
+Emily|4V
+Thiago|4H
+JanPeter|4V
+Alyssa|3V
+Rachelle|4H
+Noah|3H
+Kiara|4V`;
+
+  const DEMO_RECIPIENTS_TEXT =
+`Principal|5999XXXXXXX|principal@school.com
+Coordinator|5999YYYYYYY|coordinator@school.com`;
+
+  // ---------- State ----------
+  let app = {
+    floatingOn: true,
+    floatingMinimized: false,
+
+    // lists (for dropdowns)
+    lists: {
+      classes: ["3H","3V","4V","4H"],
+      subjects: ["Biology","Math","Physics","Chemistry"],
+      rooms: ["Room A","Room B","Lab 1"],
+      teachers: ["Purcy","Marianela","Angelo","Other"],
+      timePresetsMin: [30,45,60,90],
+    },
+
+    // recipients (send-to list)
+    recipients: [
+      {label:"Principal", waDigits:"", email:"principal@school.com"}
+    ],
+    selectedRecipientLabel: "Principal",
+
+    // active selections
+    ui: {
+      selectedClass: "3V",
+      selectedSubject: "Biology",
+      selectedRoom: "Room A",
+      selectedTeacher: "Purcy",
+      teacherOther: "",
+      timePresetMin: 45,
+      add20pct: true,
+      absentView: "ALL", // ALL | ABSENT_ONLY
+      beepAt3min: true,
+    },
+
+    // students
+    // {name, classTag, absent, durationMs, remainingMs, running, lastTick, startedAtISO, stoppedAtISO, beeped3min}
+    students: []
+  };
+
+  // ---------- Helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const now = () => Date.now();
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, m => ({
+      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    }[m]));
+  }
+
+  function msToClock(ms){
+    const m = Math.max(0, Math.floor(ms / 60000));
+    const s = Math.max(0, Math.floor((ms % 60000) / 1000));
+    return String(m).padStart(2,"0") + ":" + String(s).padStart(2,"0");
+  }
+
+  function statusText(st){
+    if (st.absent) return "Absent";
+    if (st.running) return "Running";
+    if (st.remainingMs <= 0) return "Done";
+    if (st.startedAtISO) return "Paused";
+    return "Ready";
+  }
+
+  function timeClass(st){
+    if (st.absent) return "bad";
+    if (st.remainingMs <= 0) return "bad";
+    if (st.remainingMs <= 60000) return "warn";
+    return "ok";
+  }
+
+  function shouldBlink(st){
+    return !st.absent && st.running && st.remainingMs > 0 && st.remainingMs <= 60000;
+  }
+
+  function safeBeep(){
+    try{
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = 880;
+      o.connect(g); g.connect(ctx.destination);
+      g.gain.value = 0.06;
+      o.start();
+      setTimeout(() => { o.stop(); ctx.close(); }, 180);
+    }catch(e){}
+  }
+
+  async function copyText(text){
+    try{
+      await navigator.clipboard.writeText(text);
+      alert("Copied to clipboard.");
+    }catch(e){
+      const ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta);
+      ta.select(); document.execCommand("copy");
+      document.body.removeChild(ta);
+      alert("Copied to clipboard.");
+    }
+  }
+
+  function openWhatsApp(numberDigits, text) {
+    if(!numberDigits){ alert("Recipient WhatsApp digits missing."); return; }
+    const url = "https://wa.me/" + encodeURIComponent(numberDigits) +
+                "?text=" + encodeURIComponent(text);
+    window.open(url, "_blank");
+  }
+
+  function openEmail(to, subject, body) {
+    if(!to){ alert("Recipient email missing."); return; }
+    const url = "mailto:" + encodeURIComponent(to) +
+                "?subject=" + encodeURIComponent(subject) +
+                "&body=" + encodeURIComponent(body);
+    window.location.href = url;
+  }
+
+  function effectiveTeacher(){
+    return (app.ui.selectedTeacher === "Other")
+      ? (app.ui.teacherOther.trim() || "Other")
+      : app.ui.selectedTeacher;
+  }
+
+  function effectiveMinutes(){
+    const base = Number(app.ui.timePresetMin) || 45;
+    return app.ui.add20pct ? Math.round(base * 1.2) : base;
+  }
+
+  // ---------- Parsing / building ----------
+  function parseStudentsText(text){
+    return text.split("\n")
+      .map(l => l.trim())
+      .filter(Boolean)
+      .map(line => {
+        const [nameRaw, classRaw] = line.split("|");
+        return { name:(nameRaw||"").trim(), classTag:(classRaw||"(no class)").trim() };
+      })
+      .filter(x => x.name.length);
+  }
+
+  function buildStudentObj(x, minutes){
+    const dur = Math.max(1, Math.min(240, Number(minutes) || 45)) * 60000;
+    return {
+      name: x.name,
+      classTag: x.classTag,
+      absent: false,
+      durationMs: dur,
+      remainingMs: dur,
+      running: false,
+      lastTick: null,
+      startedAtISO: null,
+      stoppedAtISO: null,
+      beeped3min: false
+    };
+  }
+
+  function loadStudentsFromText(text){
+    const minutes = effectiveMinutes();
+    const parsed = parseStudentsText(text);
+
+    // preserve timers when name+class match
+    const existing = new Map();
+    for(const st of app.students){
+      existing.set((st.name+"|"+st.classTag).toLowerCase(), st);
+    }
+
+    app.students = parsed.map(x => {
+      const key = (x.name+"|"+x.classTag).toLowerCase();
+      const prev = existing.get(key);
+      if(prev) return { ...prev, name:x.name, classTag:x.classTag };
+      return buildStudentObj(x, minutes);
+    });
+  }
+
+  function loadRecipientsFromText(text){
+    const lines = text.split("\n").map(l=>l.trim()).filter(Boolean);
+    app.recipients = lines.map(line => {
+      const [label, waDigits, email] = line.split("|").map(s => (s||"").trim());
+      return { label: label || "Recipient", waDigits: waDigits || "", email: email || "" };
+    });
+    if(!app.recipients.some(r => r.label === app.selectedRecipientLabel)){
+      app.selectedRecipientLabel = app.recipients[0]?.label || "";
+    }
+  }
+
+  // ---------- Persistence ----------
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(app)); }
+  function load(){
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    try{
+      const parsed = JSON.parse(raw);
+      if(!parsed || !Array.isArray(parsed.students)) return false;
+      app = parsed;
+      // forward-compat defaults
+      app.lists ||= { classes:[], subjects:[], rooms:[], teachers:[], timePresetsMin:[] };
+      app.recipients ||= [];
+      app.ui ||= {};
+      return true;
+    }catch(e){ return false; }
+  }
+
+  function boot(){
+    if(load()) return;
+
+    // first install
+    app.recipients = [{label:"Principal", waDigits:"", email:"principal@school.com"}];
+    app.selectedRecipientLabel = "Principal";
+    app.ui = {
+      selectedClass: "3V",
+      selectedSubject: "Biology",
+      selectedRoom: "Room A",
+      selectedTeacher: "Purcy",
+      teacherOther: "",
+      timePresetMin: 45,
+      add20pct: true,
+      absentView: "ALL",
+      beepAt3min: true,
+    };
+    loadStudentsFromText(DEMO_STUDENTS_TEXT);
+    save();
+  }
+
+  // ---------- Filtering ----------
+  function visibleStudents(){
+    const cls = app.ui.selectedClass;
+    let list = app.students.filter(s => s.classTag === cls);
+    if(app.ui.absentView === "ABSENT_ONLY"){
+      list = list.filter(s => s.absent);
+    }
+    return list;
+  }
+
+  // ---------- Timer tick ----------
+  function tickStudent(st){
+    if(!st.running || st.absent) return;
+
+    const t = now();
+    const dt = Math.max(0, t - (st.lastTick ?? t));
+    st.lastTick = t;
+
+    st.remainingMs = Math.max(0, st.remainingMs - dt);
+
+    // 1 beep at 03:00 left (once per run)
+    if(app.ui.beepAt3min && !st.beeped3min){
+      if(st.remainingMs <= 180000 && st.remainingMs > 175000){ // small window to avoid multiple beeps
+        safeBeep();
+        st.beeped3min = true;
+      }
+    }
+
+    if(st.remainingMs === 0){
+      st.running = false;
+      st.lastTick = null;
+      st.stoppedAtISO = new Date().toISOString();
+    }
+  }
+
+  // ---------- Actions ----------
+  function startStudent(idx){
+    const st = app.students[idx];
+    if(!st || st.absent) return;
+    if(st.remainingMs <= 0){
+      st.remainingMs = st.durationMs;
+      st.beeped3min = false;
+    }
+    if(!st.running){
+      st.running = true;
+      st.lastTick = now();
+      if(!st.startedAtISO) st.startedAtISO = new Date().toISOString();
+      st.stoppedAtISO = null;
+      // reset beep flag if (re)starting from above 3 minutes
+      if(st.remainingMs > 180000) st.beeped3min = false;
+    }
+  }
+
+  function stopStudent(idx){
+    const st = app.students[idx];
+    if(!st || !st.running) return;
+    tickStudent(st);
+    st.running = false;
+    st.lastTick = null;
+    st.stoppedAtISO = new Date().toISOString();
+  }
+
+  function resetStudent(idx){
+    const st = app.students[idx];
+    if(!st) return;
+    st.running = false;
+    st.remainingMs = st.durationMs;
+    st.lastTick = null;
+    st.startedAtISO = null;
+    st.stoppedAtISO = null;
+    st.beeped3min = false;
+  }
+
+  function setMinutes(idx, mins){
+    const st = app.students[idx];
+    if(!st) return;
+    mins = Math.max(1, Math.min(240, Number(mins) || effectiveMinutes()));
+    const dur = mins * 60000;
+    st.durationMs = dur;
+    if(st.running){
+      st.remainingMs = Math.min(st.remainingMs, dur);
+    }else{
+      st.remainingMs = dur;
+      st.startedAtISO = null;
+      st.stoppedAtISO = null;
+      st.beeped3min = false;
+    }
+  }
+
+  function toggleAbsent(idx){
+    const st = app.students[idx];
+    if(!st) return;
+    st.absent = !st.absent;
+    if(st.absent){
+      st.running = false;
+      st.lastTick = null;
+      st.stoppedAtISO = new Date().toISOString();
+    }
+  }
+
+  function applyTimeToAllStopped(){
+    const mins = effectiveMinutes();
+    for(const st of app.students){
+      if(!st.running){ // only stopped
+        st.durationMs = mins * 60000;
+        st.remainingMs = st.durationMs;
+        st.startedAtISO = null;
+        st.stoppedAtISO = null;
+        st.beeped3min = false;
+      }
+    }
+  }
+
+  function startAllVisible(){
+    const list = visibleStudents();
+    for(const st of list){
+      const idx = app.students.indexOf(st);
+      startStudent(idx);
+    }
+  }
+  function stopAllVisible(){
+    const list = visibleStudents();
+    for(const st of list){
+      const idx = app.students.indexOf(st);
+      stopStudent(idx);
+    }
+  }
+  function resetAllVisible(){
+    const list = visibleStudents();
+    for(const st of list){
+      const idx = app.students.indexOf(st);
+      resetStudent(idx);
+    }
+  }
+
+  // ---------- Summary ----------
+  function buildAbsentSummary(){
+    const when = new Date().toLocaleString();
+    const teacher = effectiveTeacher();
+    const room = app.ui.selectedRoom;
+    const subject = app.ui.selectedSubject;
+
+    // report is per class (as you said)
+    const cls = app.ui.selectedClass;
+    const absent = app.students.filter(s => s.classTag === cls && s.absent);
+
+    let msg =
+`Testpaper Week — Absence Report
+Teacher: ${teacher}
+Room: ${room}
+Subject: ${subject}
+Class: ${cls}
+Time: ${when}
+
+`;
+
+    if(absent.length === 0){
+      msg += "No absences reported for this class.";
+      return msg.trim();
+    }
+
+    msg += "Absent students:\n- " + absent.map(s => s.name).join("\n- ");
+    return msg.trim();
+  }
+
+  function selectedRecipient(){
+    return app.recipients.find(r => r.label === app.selectedRecipientLabel) || app.recipients[0];
+  }
+
+  // ---------- Render dropdowns + table ----------
+  function fillSelect(sel, options, value){
+    sel.innerHTML = "";
+    for(const optVal of options){
+      const opt = document.createElement("option");
+      opt.value = String(optVal);
+      opt.textContent = String(optVal);
+      sel.appendChild(opt);
+    }
+    sel.value = String(value);
+    if(sel.value !== String(value) && options.length){
+      sel.value = String(options[0]);
+    }
+  }
+
+  function render(){
+    // lists
+    fillSelect($("classSel"), app.lists.classes, app.ui.selectedClass);
+    fillSelect($("subjectSel"), app.lists.subjects, app.ui.selectedSubject);
+    fillSelect($("roomSel"), app.lists.rooms, app.ui.selectedRoom);
+    fillSelect($("teacherSel"), app.lists.teachers, app.ui.selectedTeacher);
+    fillSelect($("timePresetSel"), app.lists.timePresetsMin.map(n=>String(n)), String(app.ui.timePresetMin));
+
+    // teacher other
+    $("teacherOther").classList.toggle("hidden", app.ui.selectedTeacher !== "Other");
+    $("teacherOther").value = app.ui.teacherOther || "";
+
+    // absent view
+    $("absentViewSel").value = app.ui.absentView || "ALL";
+
+    // beep at 3 min
+    $("beep3min").checked = !!app.ui.beepAt3min;
+
+    // recipients
+    const sendSel = $("sendToSel");
+    sendSel.innerHTML = "";
+    for(const r of app.recipients){
+      const opt = document.createElement("option");
+      opt.value = r.label;
+      opt.textContent = r.label;
+      sendSel.appendChild(opt);
+    }
+    sendSel.value = app.selectedRecipientLabel || (app.recipients[0]?.label || "");
+
+    // +20%
+    $("add20").checked = !!app.ui.add20pct;
+
+    // active tag
+    $("activeTag").textContent =
+      `${app.ui.selectedClass} • ${app.ui.selectedSubject} • ${app.ui.selectedRoom} • ${effectiveTeacher()} • ${effectiveMinutes()} min`;
+
+    // floating
+    $("floatingBox").classList.toggle("hidden", !app.floatingOn);
+    $("toggleFloating").textContent = `Floating: ${app.floatingOn ? "ON" : "OFF"}`;
+    $("floatContent").style.display = app.floatingMinimized ? "none" : "block";
+    $("minimizeFloat").textContent = app.floatingMinimized ? "Expand" : "Minimize";
+    $("floatMeta").textContent = $("activeTag").textContent + ` • View: ${app.ui.absentView}`;
+
+    // table render (visible)
+    const list = visibleStudents();
+    $("shownCount").textContent = `${list.length}`;
+
+    const tbody = $("mainTable").querySelector("tbody");
+    tbody.innerHTML = "";
+
+    list.forEach(st => {
+      const idx = app.students.indexOf(st);
+
+      const tr = document.createElement("tr");
+
+      const tdName = document.createElement("td");
+      tdName.innerHTML = `<div class="name">${escapeHtml(st.name)} ${st.absent ? '<span class="absentBadge">(ABSENT)</span>' : ''}</div>`;
+      tr.appendChild(tdName);
+
+      const tdClass = document.createElement("td");
+      tdClass.innerHTML = `<div style="font-weight:900;">${escapeHtml(st.classTag)}</div>`;
+      tr.appendChild(tdClass);
+
+      const tdStatus = document.createElement("td");
+      tdStatus.innerHTML = `<div style="font-weight:950;">${statusText(st)}</div>
+                            <div class="sub">Started: ${st.startedAtISO ? new Date(st.startedAtISO).toLocaleString() : "-"}</div>`;
+      tr.appendChild(tdStatus);
+
+      const tdTime = document.createElement("td");
+      const cls = timeClass(st);
+      const blink = shouldBlink(st);
+      tdTime.innerHTML = `<span class="time ${cls} ${blink ? "blink" : ""}">${msToClock(st.remainingMs)}</span>`;
+      tr.appendChild(tdTime);
+
+      const tdSet = document.createElement("td");
+      const mins = Math.round(st.durationMs/60000);
+      tdSet.innerHTML = `
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="number" min="1" max="240" value="${mins}" id="mins_${idx}" style="width:88px;" />
+          <button class="primary tiny" data-act="set" data-i="${idx}">Set</button>
+        </div>
+      `;
+      tr.appendChild(tdSet);
+
+      const tdAct = document.createElement("td");
+      tdAct.innerHTML = `
+        <div class="row-actions">
+          <button class="good tiny" data-act="start" data-i="${idx}" ${st.absent ? "disabled" : ""}>Start</button>
+          <button class="warn tiny" data-act="stop" data-i="${idx}">Stop</button>
+          <button class="bad tiny" data-act="reset" data-i="${idx}">Reset</button>
+          <button class="tiny" data-act="absent" data-i="${idx}">${st.absent ? "Present" : "Absent"}</button>
+        </div>
+      `;
+      tr.appendChild(tdAct);
+
+      tbody.appendChild(tr);
+    });
+
+    // floating list
+    const fbody = $("floatBody");
+    fbody.innerHTML = "";
+    list.forEach(st => {
+      const cls = timeClass(st);
+      const blink = shouldBlink(st);
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="name">${escapeHtml(st.name)} ${st.absent ? '<span class="absentBadge">(A)</span>' : ''}</td>
+        <td class="sub" style="font-weight:900;">${escapeHtml(st.classTag)}</td>
+        <td><span class="time ${cls} ${blink ? "blink" : ""}" style="font-size:16px;">${msToClock(st.remainingMs)}</span></td>
+        <td class="sub" style="font-weight:950;">${statusText(st)}</td>
+      `;
+      fbody.appendChild(tr);
+    });
+  }
+
+  // ---------- Admin panel helpers ----------
+  function populateAdminBoxes(){
+    $("studentsBox").value = app.students.map(s => `${s.name}|${s.classTag}`).join("\n");
+    $("recipientsBox").value = app.recipients.map(r => `${r.label}|${r.waDigits||""}|${r.email||""}`).join("\n");
+    $("classesBox").value = (app.lists.classes || []).join(",");
+    $("subjectsBox").value = (app.lists.subjects || []).join(",");
+    $("roomsBox").value = (app.lists.rooms || []).join(",");
+    $("teachersBox").value = (app.lists.teachers || []).join(",");
+    $("timesBox").value = (app.lists.timePresetsMin || []).join(",");
+  }
+
+  function reloadListsFromAdmin(){
+    const split = (s) => (s||"").split(",").map(x=>x.trim()).filter(Boolean);
+    const classes = split($("classesBox").value);
+    const subjects = split($("subjectsBox").value);
+    const rooms = split($("roomsBox").value);
+    const teachers = split($("teachersBox").value);
+    const times = split($("timesBox").value).map(n => Number(n)).filter(n => Number.isFinite(n) && n>0);
+
+    if(classes.length) app.lists.classes = classes;
+    if(subjects.length) app.lists.subjects = subjects;
+    if(rooms.length) app.lists.rooms = rooms;
+    if(teachers.length) app.lists.teachers = teachers;
+    if(times.length) app.lists.timePresetsMin = times;
+
+    // ensure selections are valid
+    if(!app.lists.classes.includes(app.ui.selectedClass)) app.ui.selectedClass = app.lists.classes[0] || "(no class)";
+    if(!app.lists.subjects.includes(app.ui.selectedSubject)) app.ui.selectedSubject = app.lists.subjects[0] || "";
+    if(!app.lists.rooms.includes(app.ui.selectedRoom)) app.ui.selectedRoom = app.lists.rooms[0] || "";
+    if(!app.lists.teachers.includes(app.ui.selectedTeacher)) app.ui.selectedTeacher = app.lists.teachers[0] || "Other";
+    if(!app.lists.timePresetsMin.includes(Number(app.ui.timePresetMin))) app.ui.timePresetMin = app.lists.timePresetsMin[0] || 45;
+  }
+
+  // ---------- Events ----------
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if(!btn) return;
+    const act = btn.dataset.act;
+    const idx = Number(btn.dataset.i);
+
+    if(act === "start") startStudent(idx);
+    if(act === "stop") stopStudent(idx);
+    if(act === "reset") resetStudent(idx);
+    if(act === "absent") toggleAbsent(idx);
+    if(act === "set"){
+      const inp = $("mins_" + idx);
+      setMinutes(idx, inp?.value);
+    }
+
+    save(); render();
+  });
+
+  $("classSel").addEventListener("change", () => { app.ui.selectedClass = $("classSel").value; save(); render(); });
+  $("subjectSel").addEventListener("change", () => { app.ui.selectedSubject = $("subjectSel").value; save(); render(); });
+  $("roomSel").addEventListener("change", () => { app.ui.selectedRoom = $("roomSel").value; save(); render(); });
+  $("teacherSel").addEventListener("change", () => { app.ui.selectedTeacher = $("teacherSel").value; save(); render(); });
+  $("teacherOther").addEventListener("input", () => { app.ui.teacherOther = $("teacherOther").value; save(); render(); });
+
+  $("timePresetSel").addEventListener("change", () => { app.ui.timePresetMin = Number($("timePresetSel").value); save(); render(); });
+  $("add20").addEventListener("change", () => { app.ui.add20pct = $("add20").checked; save(); render(); });
+
+  $("absentViewSel").addEventListener("change", () => { app.ui.absentView = $("absentViewSel").value; save(); render(); });
+
+  $("beep3min").addEventListener("change", () => { app.ui.beepAt3min = $("beep3min").checked; save(); });
+
+  $("applyTime").addEventListener("click", () => { applyTimeToAllStopped(); save(); render(); });
+
+  $("startAll").addEventListener("click", () => { startAllVisible(); save(); render(); });
+  $("stopAll").addEventListener("click", () => { stopAllVisible(); save(); render(); });
+  $("resetAll").addEventListener("click", () => { resetAllVisible(); save(); render(); });
+
+  $("copySummary").addEventListener("click", () => copyText(buildAbsentSummary()));
+  $("sendToSel").addEventListener("change", () => { app.selectedRecipientLabel = $("sendToSel").value; save(); });
+
+  $("sendWA").addEventListener("click", () => {
+    const r = selectedRecipient();
+    openWhatsApp(r?.waDigits || "", buildAbsentSummary());
+  });
+
+  $("sendMail").addEventListener("click", () => {
+    const r = selectedRecipient();
+    const subject = `Testpaper Week — Absence (${app.ui.selectedClass})`;
+    openEmail(r?.email || "", subject, buildAbsentSummary());
+  });
+
+  $("toggleFloating").addEventListener("click", () => { app.floatingOn = !app.floatingOn; save(); render(); });
+  $("closeFloat").addEventListener("click", () => { app.floatingOn = false; save(); render(); });
+  $("minimizeFloat").addEventListener("click", () => { app.floatingMinimized = !app.floatingMinimized; save(); render(); });
+
+  $("saveNow").addEventListener("click", () => save());
+
+  $("openAdmin").addEventListener("click", () => {
+    $("adminPanel").classList.toggle("hidden");
+    populateAdminBoxes();
+  });
+
+  $("resetDemo").addEventListener("click", () => {
+    // load demo lists + students + recipients
+    app.lists = {
+      classes: ["3H","3V","4V","4H"],
+      subjects: ["Biology","Math","Physics","Chemistry"],
+      rooms: ["Room A","Room B","Lab 1"],
+      teachers: ["Purcy","Marianela","Angelo","Other"],
+      timePresetsMin: [30,45,60,90],
+    };
+    app.ui.selectedClass = "3V";
+    app.ui.selectedSubject = "Biology";
+    app.ui.selectedRoom = "Room A";
+    app.ui.selectedTeacher = "Purcy";
+    app.ui.teacherOther = "";
+    app.ui.timePresetMin = 45;
+    app.ui.add20pct = true;
+    app.ui.absentView = "ALL";
+    app.ui.beepAt3min = true;
+
+    loadStudentsFromText(DEMO_STUDENTS_TEXT);
+    loadRecipientsFromText(DEMO_RECIPIENTS_TEXT);
+    app.selectedRecipientLabel = app.recipients[0]?.label || "";
+    save(); render(); populateAdminBoxes();
+  });
+
+  $("stopAllToEdit").addEventListener("click", () => {
+    // stop all students to avoid timer drift while editing
+    for(let i=0;i<app.students.length;i++) stopStudent(i);
+    save(); render();
+  });
+
+  $("loadStudents").addEventListener("click", () => {
+    loadStudentsFromText($("studentsBox").value);
+    // if current class has no students, jump to first available class found
+    const classesFound = Array.from(new Set(app.students.map(s=>s.classTag)));
+    if(classesFound.length && !classesFound.includes(app.ui.selectedClass)){
+      app.ui.selectedClass = classesFound[0];
+      if(!app.lists.classes.includes(app.ui.selectedClass)){
+        app.lists.classes = classesFound.sort((a,b)=>a.localeCompare(b));
+      }
+    }
+    save(); render();
+  });
+
+  $("loadRecipients").addEventListener("click", () => {
+    loadRecipientsFromText($("recipientsBox").value);
+    save(); render();
+  });
+
+  $("reloadLists").addEventListener("click", () => {
+    reloadListsFromAdmin();
+    save(); render();
+  });
+
+  // ---------- Drag floating box ----------
+  const box = $("floatingBox");
+  const handle = $("dragHandle");
+  let drag = {on:false, startX:0, startY:0, boxX:0, boxY:0};
+
+  function getBoxPos(){
+    const r = box.getBoundingClientRect();
+    return {x:r.left, y:r.top};
+  }
+
+  handle.addEventListener("pointerdown", (ev) => {
+    drag.on = true;
+    handle.setPointerCapture(ev.pointerId);
+    const p = getBoxPos();
+    drag.startX = ev.clientX; drag.startY = ev.clientY;
+    drag.boxX = p.x; drag.boxY = p.y;
+  });
+
+  handle.addEventListener("pointermove", (ev) => {
+    if(!drag.on) return;
+    const dx = ev.clientX - drag.startX;
+    const dy = ev.clientY - drag.startY;
+    box.style.right = "auto";
+    box.style.bottom = "auto";
+    box.style.left = Math.max(8, drag.boxX + dx) + "px";
+    box.style.top  = Math.max(8, drag.boxY + dy) + "px";
+  });
+
+  handle.addEventListener("pointerup", () => { drag.on = false; });
+
+  // ---------- Main loop ----------
+  boot();
+  // ensure students exist
+  if(!app.students.length) loadStudentsFromText(DEMO_STUDENTS_TEXT);
+  if(!app.recipients.length) loadRecipientsFromText(DEMO_RECIPIENTS_TEXT);
+
+  render();
+
+  setInterval(() => {
+    for(const st of app.students) tickStudent(st);
+    save();
+    render();
+  }, 250);
+
+})();
+</script>
+</body>
+</html>
